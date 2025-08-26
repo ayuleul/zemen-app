@@ -167,7 +167,7 @@ struct DateDetailsView: View {
             
             Spacer()
         }
-        .frame(width: 320, height: 520)
+        .frame(width: 320, height: 560)
         .background(ThemeColors.primaryBackground(for: colorScheme))
         .onAppear {
             startTimer()
@@ -262,7 +262,7 @@ struct DateDetailsView: View {
                 Image(systemName: "calendar.badge.plus")
                     .font(.system(size: 14, weight: .medium))
                 
-                Text("Open Full Calendar")
+                Text("Open Calendar App")
                     .font(.system(size: 14, weight: .medium))
             }
             .foregroundColor(ThemeColors.textPrimary(for: colorScheme))
