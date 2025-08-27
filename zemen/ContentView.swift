@@ -17,36 +17,36 @@ struct ContentView: View {
     }
     
     var body: some View {
-        NavigationView {
             ZStack {
                 // Background gradient
                 EthiopianGradients.skyGradient
                     .ignoresSafeArea()
                 
-                if isCompact {
-                    // Mobile layout
-                    compactLayout
-                } else {
-                    // Desktop layout
-                    regularLayout
+                VStack(spacing: 0) {
+                    // Header with title and toolbar
+                    HStack {
+                        Text("Zemen")
+                            .font(.system(size: 24, weight: .bold, design: .default))
+                            .foregroundColor(.white)
+                        
+                        // Toolbar buttons
+                        toolbarButtons
+
+                        Spacer()
+                    }
+                    .padding()
+                    .padding(.top, 20)
+                    
+                    // Main content
+                    if isCompact {
+                        // Mobile layout
+                        compactLayout
+                    } else {
+                        // Desktop layout
+                        regularLayout
+                    }
                 }
             }
-            .navigationTitle("ዘመን Calendar")
-            #if os(iOS)
-            .navigationBarTitleDisplayMode(isCompact ? .inline : .large)
-            #endif
-            .toolbar {
-                #if os(iOS)
-                ToolbarItemGroup(placement: .navigationBarTrailing) {
-                    toolbarButtons
-                }
-                #else
-                ToolbarItemGroup(placement: .primaryAction) {
-                    toolbarButtons
-                }
-                #endif
-            }
-        }
 
     }
     
@@ -54,8 +54,8 @@ struct ContentView: View {
     
     private var compactLayout: some View {
         VStack(spacing: 0) {
-            // Mobile header (Google Calendar style)
-            // mobileHeader
+            // Mobile header with toolbar
+            mobileHeader
             
             // Main calendar view - full screen
             calendarContent
@@ -71,7 +71,7 @@ struct ContentView: View {
             // Current date and navigation
             HStack {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(EthiopianCalendar.getCurrentEthiopianDate().description)
+                    Text(viewModel.currentEthiopianDate.description)
                         .font(.title2)
                         .fontWeight(.bold)
                         .foregroundColor(.calendarText)
@@ -284,36 +284,37 @@ struct ContentView: View {
     // MARK: - Toolbar Components
     
     private var toolbarButtons: some View {
-        Group {
-            // Today button (Google Calendar style)
+        HStack(spacing: 12) {
+            // Today button
             Button(action: viewModel.navigateToToday) {
                 Text("Today")
-                    .font(.subheadline)
+                    .font(isCompact ? .caption : .subheadline)
                     .fontWeight(.medium)
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 6)
+                    .padding(.horizontal, isCompact ? 8 : 12)
+                    .padding(.vertical, isCompact ? 4 : 6)
                     .background(Color.ethiopianGreen.opacity(0.2))
                     .foregroundColor(.ethiopianGreen)
-                    .cornerRadius(16)
+                    .cornerRadius(isCompact ? 12 : 16)
             }
+            .buttonStyle(PlainButtonStyle())
             
-            // View mode picker (Google Calendar style)
+            // View mode picker
             Button(action: {
                 viewModel.showingViewModePicker = true
             }) {
-                HStack(spacing: 6) {
+                HStack(spacing: isCompact ? 4 : 6) {
                     Text(viewModel.viewMode.title)
-                        .font(.subheadline)
+                        .font(isCompact ? .caption : .subheadline)
                         .fontWeight(.medium)
                     Image(systemName: "chevron.down")
-                        .font(.caption)
+                        .font(isCompact ? .caption2 : .caption)
                 }
-                .padding(.horizontal, 12)
-                .padding(.vertical, 8)
-                .frame(minWidth: 100)
+                .padding(.horizontal, isCompact ? 8 : 12)
+                .padding(.vertical, isCompact ? 6 : 8)
+                .frame(minWidth: isCompact ? 80 : 100)
                 .background(Color.blue)
                 .foregroundColor(.white)
-                .cornerRadius(8)
+                .cornerRadius(isCompact ? 6 : 8)
             }
             .buttonStyle(PlainButtonStyle())
             .popover(isPresented: $viewModel.showingViewModePicker) {
@@ -346,7 +347,7 @@ struct ContentView: View {
                     }
                 }
                 .padding(.vertical, 8)
-                .frame(width: 200)
+                .frame(width: isCompact ? 160 : 200)
             }
         }
     }
