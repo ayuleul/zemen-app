@@ -135,6 +135,8 @@ struct ThemeColors {
 // MARK: - Date Details View
 struct DateDetailsView: View {
     @State private var ethiopianDate: EthiopianDate = EthiopianCalendar.getCurrentEthiopianDate()
+    @State private var displayedMonth: EthiopianDate = EthiopianCalendar.getCurrentEthiopianDate()
+    @State private var selectedDate: EthiopianDate? = nil
     @State private var timer: Timer?
     @Environment(\.colorScheme) var colorScheme
     
@@ -162,18 +164,52 @@ struct DateDetailsView: View {
                 holidayCard(holiday)
             }
             
+            // Selected date holiday info (National holidays only)
+            if let selectedDate = selectedDate {
+                if let holiday = EthiopianCalendar.getHoliday(for: selectedDate), holiday.type == .national {
+                    selectedDateHolidayCard(holiday, date: selectedDate)
+                } else {
+                    // Debug: Show selected date even if no national holiday
+                    VStack(spacing: 8) {
+                        Text("Selected: \(selectedDate.description)")
+                            .font(.system(size: 12, weight: .medium))
+                            .foregroundColor(ThemeColors.textSecondary(for: colorScheme))
+                        Text("No national holiday on this date")
+                            .font(.system(size: 10, weight: .regular))
+                            .foregroundColor(ThemeColors.textSecondary(for: colorScheme))
+                    }
+                    .padding(12)
+                    .background(ThemeColors.cardBackground(for: colorScheme))
+                    .cornerRadius(8)
+                    .padding(.horizontal, 20)
+                    .padding(.top, 16)
+                }
+            }
+            
             // Info Cards Container
             infoCardsContainer
             
             Spacer()
         }
-        .frame(width: 320, height: 560)
+        .frame(width: 320)
         .background(ThemeColors.primaryBackground(for: colorScheme))
         .onAppear {
             startTimer()
+            resetToCurrentState()
+            
+            // Listen for reset notification
+            NotificationCenter.default.addObserver(
+                forName: NSNotification.Name("ResetDateDetailsView"),
+                object: nil,
+                queue: .main
+            ) { _ in
+                resetToCurrentState()
+            }
         }
         .onDisappear {
             stopTimer()
+            // Remove notification observer
+            NotificationCenter.default.removeObserver(self, name: NSNotification.Name("ResetDateDetailsView"), object: nil)
         }
     }
     
@@ -192,16 +228,62 @@ struct DateDetailsView: View {
     }
     
     private var monthCalendarView: some View {
-        VStack(spacing: 16) {
+        return VStack(spacing: 16) {
             // Month header
             HStack {
-                Text(ethiopianDate.monthName.uppercased())
-                    .font(.system(size: 18, weight: .bold))
-                    .foregroundColor(ThemeColors.textPrimary(for: colorScheme))
+                Button(action: navigateToPreviousMonth) {
+                    Image(systemName: "chevron.left")
+                        .font(.system(size: 14, weight: .medium))
+                        .foregroundColor(ThemeColors.accentColor(for: colorScheme))
+                        .frame(width: 24, height: 24)
+                        .background(ThemeColors.cardBackground(for: colorScheme))
+                        .cornerRadius(12)
+                }
+                .buttonStyle(PlainButtonStyle())
                 
                 Spacer()
+                
+                VStack(spacing: 2) {
+                    Text(displayedMonth.monthName.uppercased())
+                        .font(.system(size: 18, weight: .bold))
+                        .foregroundColor(ThemeColors.textPrimary(for: colorScheme))
+                    
+                    Text("\(displayedMonth.year) ዓ.ም")
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundColor(ThemeColors.textSecondary(for: colorScheme))
+                }
+                
+                Spacer()
+                
+                Button(action: navigateToNextMonth) {
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 14, weight: .medium))
+                        .foregroundColor(ThemeColors.accentColor(for: colorScheme))
+                        .frame(width: 24, height: 24)
+                        .background(ThemeColors.cardBackground(for: colorScheme))
+                        .cornerRadius(12)
+                }
+                .buttonStyle(PlainButtonStyle())
             }
             .padding(.horizontal, 20)
+            
+            // Today button
+            HStack {
+                Spacer()
+                
+                Button(action: navigateToToday) {
+                    Text("Today")
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundColor(ThemeColors.accentColor(for: colorScheme))
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 6)
+                        .background(ThemeColors.cardBackground(for: colorScheme))
+                        .cornerRadius(8)
+                }
+                .buttonStyle(PlainButtonStyle())
+            }
+            .padding(.horizontal, 20)
+            .padding(.bottom, 8)
             
             // Day headers
             HStack(spacing: 0) {
@@ -219,26 +301,44 @@ struct DateDetailsView: View {
                 ForEach(calendarDays, id: \.self) { day in
                     if day == 0 {
                         Text("")
-                            .frame(height: 32)
+                            .frame(height: 40)
                     } else {
-                        let isToday = day == ethiopianDate.day
+                        let isToday = day == ethiopianDate.day && displayedMonth.month == ethiopianDate.month && displayedMonth.year == ethiopianDate.year
                         let isHoliday = isHolidayDay(day)
+                        let currentDate = EthiopianDate(year: displayedMonth.year, month: displayedMonth.month, day: day)
+                        let isSelected = selectedDate?.day == day && selectedDate?.month == displayedMonth.month && selectedDate?.year == displayedMonth.year
                         
-                        Text("\(day)")
-                            .font(.system(size: 14, weight: isToday ? .bold : .regular))
-                            .foregroundColor(
-                                isToday ? ThemeColors.textPrimary(for: colorScheme) : 
-                                (isHoliday ? ThemeColors.highlightColor(for: colorScheme) : ThemeColors.textPrimary(for: colorScheme))
-                            )
-                            .frame(width: 32, height: 32)
+                                                Button(action: {
+                            selectedDate = currentDate
+                        }) {
+                            VStack(spacing: 1) {
+                                // Ethiopian date
+                                Text("\(day)")
+                                    .font(.system(size: 14, weight: isToday ? .bold : .regular))
+                                    .foregroundColor(
+                                        isToday ? ThemeColors.textPrimary(for: colorScheme) : 
+                                        (isHoliday ? ThemeColors.accentColor(for: colorScheme) : ThemeColors.textPrimary(for: colorScheme))
+                                    )
+                                
+                                // Gregorian date
+                                Text(getGregorianDay(for: day))
+                                    .font(.system(size: 10, weight: .regular))
+                                    .foregroundColor(ThemeColors.textSecondary(for: colorScheme))
+                            }
+                            .frame(width: 32, height: 40)
                             .background(
                                 Circle()
-                                    .fill(isToday ? ThemeColors.highlightColor(for: colorScheme) : Color.clear)
+                                    .fill(isToday ? ThemeColors.accentColor(for: colorScheme) : 
+                                          (isSelected ? ThemeColors.accentColor(for: colorScheme).opacity(0.3) : Color.clear))
                             )
                             .overlay(
                                 Circle()
-                                    .stroke(isHoliday && !isToday ? ThemeColors.highlightColor(for: colorScheme) : Color.clear, lineWidth: 1)
+                                    .stroke(isHoliday && !isToday ? ThemeColors.accentColor(for: colorScheme) : Color.clear, lineWidth: 1)
                             )
+                        }
+                        .frame(width: 40, height: 40)
+                        .contentShape(Circle())
+                        .buttonStyle(PlainButtonStyle())
                     }
                 }
             }
@@ -252,6 +352,50 @@ struct DateDetailsView: View {
                 .stroke(ThemeColors.borderColor(for: colorScheme), lineWidth: 1)
         )
         .padding(.horizontal, 20)
+    }
+    
+    private func selectedDateHolidayCard(_ holiday: EthiopianHoliday, date: EthiopianDate) -> some View {
+        return VStack(spacing: 12) {
+            HStack {
+                Image(systemName: holiday.type == .religious ? "star.fill" : "flag.fill")
+                    .foregroundColor(ThemeColors.accentColor(for: colorScheme))
+                    .font(.system(size: 14))
+                
+                Text("Selected Date Holiday")
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundColor(ThemeColors.textPrimary(for: colorScheme))
+                
+                Spacer()
+                
+                Text(holiday.type == .religious ? "Religious" : holiday.type == .national ? "National" : "Cultural")
+                    .font(.system(size: 10, weight: .medium))
+                    .foregroundColor(ThemeColors.textPrimary(for: colorScheme))
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 4)
+                    .background(ThemeColors.accentColor(for: colorScheme))
+                    .cornerRadius(6)
+            }
+            
+            VStack(alignment: .leading, spacing: 6) {
+                Text(holiday.name)
+                    .font(.system(size: 16, weight: .semibold))
+                    .foregroundColor(ThemeColors.textPrimary(for: colorScheme))
+                
+                Text(holiday.description)
+                    .font(.system(size: 12, weight: .regular))
+                    .foregroundColor(ThemeColors.textSecondary(for: colorScheme))
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(16)
+        .background(ThemeColors.cardBackground(for: colorScheme))
+        .cornerRadius(10)
+        .overlay(
+            RoundedRectangle(cornerRadius: 10)
+                .stroke(ThemeColors.borderColor(for: colorScheme), lineWidth: 1)
+        )
+        .padding(.horizontal, 20)
+        .padding(.top, 16)
     }
     
     private var openCalendarButton: some View {
@@ -303,7 +447,7 @@ struct DateDetailsView: View {
                     .foregroundColor(ThemeColors.textPrimary(for: colorScheme))
                     .padding(.horizontal, 8)
                     .padding(.vertical, 4)
-                    .background(ThemeColors.highlightColor(for: colorScheme))
+                    .background(ThemeColors.accentColor(for: colorScheme))
                     .cornerRadius(6)
             }
             
@@ -361,7 +505,7 @@ struct DateDetailsView: View {
     // MARK: - Calendar Helper Methods
     
     private var calendarDays: [Int] {
-        let daysInMonth = EthiopianCalendar.daysInMonth(ethiopianDate.month, year: ethiopianDate.year)
+        let daysInMonth = EthiopianCalendar.daysInMonth(displayedMonth.month, year: displayedMonth.year)
         let firstDayOfWeek = getFirstDayOfWeek()
         
         var days: [Int] = []
@@ -380,13 +524,24 @@ struct DateDetailsView: View {
     }
     
     private func getFirstDayOfWeek() -> Int {
-        let firstDayOfMonth = EthiopianDate(year: ethiopianDate.year, month: ethiopianDate.month, day: 1)
+        let firstDayOfMonth = EthiopianDate(year: displayedMonth.year, month: displayedMonth.month, day: 1)
         return EthiopianCalendar.dayOfWeek(for: firstDayOfMonth)
     }
     
     private func isHolidayDay(_ day: Int) -> Bool {
-        let testDate = EthiopianDate(year: ethiopianDate.year, month: ethiopianDate.month, day: day)
-        return EthiopianCalendar.getHoliday(for: testDate) != nil
+        let testDate = EthiopianDate(year: displayedMonth.year, month: displayedMonth.month, day: day)
+        if let holiday = EthiopianCalendar.getHoliday(for: testDate) {
+            return holiday.type == .national
+        }
+        return false
+    }
+    
+    private func getGregorianDay(for ethiopianDay: Int) -> String {
+        let currentDate = EthiopianDate(year: displayedMonth.year, month: displayedMonth.month, day: ethiopianDay)
+        let gregorianDate = EthiopianCalendar.ethiopianToGregorian(currentDate)
+        let dateFormatter = DateFormatter()
+        dateFormatter.dateFormat = "d"
+        return dateFormatter.string(from: gregorianDate)
     }
     
     // MARK: - Timer Management
@@ -433,6 +588,30 @@ struct DateDetailsView: View {
         case 13: return "Pagume"
         default: return "Unknown"
         }
+    }
+    
+    // MARK: - Navigation Methods
+    
+    private func navigateToPreviousMonth() {
+        displayedMonth = EthiopianCalendar.previousMonth(displayedMonth)
+    }
+    
+    private func navigateToNextMonth() {
+        displayedMonth = EthiopianCalendar.nextMonth(displayedMonth)
+    }
+    
+    private func navigateToToday() {
+        ethiopianDate = EthiopianCalendar.getCurrentEthiopianDate()
+        displayedMonth = EthiopianCalendar.getCurrentEthiopianDate()
+        selectedDate = nil
+    }
+    
+    // MARK: - State Reset
+    
+    private func resetToCurrentState() {
+        ethiopianDate = EthiopianCalendar.getCurrentEthiopianDate()
+        displayedMonth = EthiopianCalendar.getCurrentEthiopianDate()
+        selectedDate = nil
     }
 }
 

@@ -39,7 +39,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         
         // Create popover
         popover = NSPopover()
-        popover?.contentSize = NSSize(width: 320, height: 520)
+        popover?.contentSize = NSSize(width: 320, height: 0) // Dynamic height
         popover?.behavior = .transient
         popover?.contentViewController = NSHostingController(rootView: DateDetailsView())
         
@@ -62,6 +62,8 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             if popover?.isShown == true {
                 popover?.performClose(nil)
             } else {
+                // Reset the view state before showing
+                NotificationCenter.default.post(name: NSNotification.Name("ResetDateDetailsView"), object: nil)
                 popover?.show(relativeTo: button.bounds, of: button, preferredEdge: NSRectEdge.minY)
                 popover?.contentViewController?.view.window?.makeKey()
             }

@@ -177,6 +177,24 @@ class EthiopianCalendar {
     static func getHoliday(for ethDate: EthiopianDate) -> EthiopianHoliday? {
         return holidays.first { $0.month == ethDate.month && $0.day == ethDate.day }
     }
+    
+    // MARK: - Navigation Methods
+    
+    static func previousMonth(_ date: EthiopianDate) -> EthiopianDate {
+        if date.month == 1 {
+            return EthiopianDate(year: date.year - 1, month: 13, day: 1)
+        } else {
+            return EthiopianDate(year: date.year, month: date.month - 1, day: 1)
+        }
+    }
+    
+    static func nextMonth(_ date: EthiopianDate) -> EthiopianDate {
+        if date.month == 13 {
+            return EthiopianDate(year: date.year + 1, month: 1, day: 1)
+        } else {
+            return EthiopianDate(year: date.year, month: date.month + 1, day: 1)
+        }
+    }
 }
 
 // MARK: - Extensions
